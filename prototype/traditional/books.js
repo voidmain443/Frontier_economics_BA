@@ -1,13 +1,11 @@
-// Part 3's textbooks (docs/textbook-plan.md, D113, D114): twenty-two books,
-// 301 chapters, read in eight works. A work ends when what it hands in passes
-// three tests on a case the books do not contain; nothing here says how long a
-// work takes. The chapters each work reads are the plan's table 4.1, and the
-// books are its table 4.3; tools/check_works.py checks the order in the plan.
+// Part 3's textbooks (docs/textbook-plan.md, extended 353-chapter plan):
+// twenty-two books, 353 chapters, ordered by eight deliverable-based works.
+// tools/check_works.py verifies that books.js agrees with docs/textbook-plan.md.
 
 const R = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 
-// waits: the works it waits for. col, row: its place in Figure 3.12's grid
-// (row 0 is both rows). adds: the cells of the wheel it sets moving.
+// waits: prerequisite works. col, row: position in Figure 3.12's grid (row 0 spans both).
+// adds: economic sectors / methods activated in the 3D space.
 export const WORKS = [
   { no: 1, name: 'Read', hands: 'unit cards and conditional paragraphs', waits: [], col: 1, row: 0,
     adds: ['Goods', 'Taxes', 'Households', 'Firms', 'Labor', 'Capital', 'Money', 'Governments', 'Central banks', 'Policy rules', 'Other countries', 'Foreign exchange', 'Land and air'] },
@@ -20,82 +18,77 @@ export const WORKS = [
   { no: 8, name: 'Question and write', hands: 'a first paper', waits: [6, 7], col: 6, row: 1, adds: [] },
 ];
 
-// read: work → the chapters read in it. course: the course page of the
-// course taught now, where there is one. takes: the method at the hub it
-// teaches, or the one thing it changes in the core.
+// read: work -> chapter numbers (extended 353-chapter plan: 172 core + 167 field + 14 last).
 export const BOOKS = [
   { no: 1, id: 'reasoning', side: 'core', name: 'Economic reasoning: models, conditions, evidence', short: 'Reasoning', course: null,
     question: 'What logical form does an economic claim have, and when can it be called wrong?',
-    takes: 'method: the conditional, holding fixed, refutation, causes, writing', read: { 1: R(1, 12) } },
+    takes: 'method: the conditional, holding fixed, measurement, refutation, causes, writing', read: { 1: R(1, 13) } },
   { no: 2, id: 'principles', side: 'core', name: 'Principles of economics', short: 'Principles', course: 'principles',
     question: 'From one market to the whole economy, what does economics hold fixed, and what does it solve?',
-    takes: 'the start: the core in seed form', read: { 1: R(1, 17) } },
+    takes: 'the start: the core in seed form', read: { 1: R(1, 18) } },
   { no: 3, id: 'math1', side: 'core', name: 'Mathematics for economists I: optimization and comparative statics', short: 'Math I', course: 'math',
     question: 'How is a chooser’s problem solved, and how does the answer move when a held value moves?',
-    takes: 'Optimization', read: { 2: R(1, 14) } },
+    takes: 'Optimization, eigenvalues, comparative statics and 2x2 phase-plane dynamics', read: { 2: R(1, 16) } },
   { no: 4, id: 'math2', side: 'core', name: 'Mathematics for economists II: analysis and topology', short: 'Math II', course: null,
     question: 'When does an equilibrium exist, and when is it unique, continuous and stable?',
-    takes: 'Equilibrium: existence, and the grounds of comparative statics', read: { 3: R(1, 16) } },
+    takes: 'Equilibrium: existence, duality, Blanchard–Kahn stability, and grounds of comparative statics', read: { 3: R(1, 18) } },
   { no: 5, id: 'probability', side: 'core', name: 'Probability and statistics', short: 'Prob. & stats', course: null,
     question: 'How are an uncertain world and its data put into numbers?',
-    takes: 'the grounds of Measurement', read: { 2: R(1, 6), 5: R(7, 16) } },
+    takes: 'the grounds of Measurement', read: { 2: R(1, 6), 5: R(7, 17) } },
   { no: 6, id: 'micro', side: 'core', name: 'Intermediate microeconomics', short: 'Micro', course: 'micro',
     question: 'When households and firms choose, where does the market settle, and does it get there?',
-    takes: 'opens households and firms, then all markets at once', read: { 2: [...R(1, 10), 13, 14], 3: [11, 12, 15, 16] } },
+    takes: 'endogenizes households, firms, contracts, and general equilibrium with risk sharing', read: { 2: [...R(1, 10), 14, 15, 16], 3: [11, 12, 13, 17, 18] } },
   { no: 7, id: 'games', side: 'core', name: 'Game theory', short: 'Games', course: 'games',
     question: 'What does one choose when another’s choice changes one’s own result?',
-    takes: 'Strategy; relaxes price-taking (A3)', read: { 2: R(1, 11), 3: R(12, 15) } },
+    takes: 'Strategy, matching and mechanism design; relaxes price-taking (A3)', read: { 2: R(1, 11), 3: R(12, 16) } },
   { no: 8, id: 'macro', side: 'core', name: 'Intermediate macroeconomics', short: 'Macro', course: 'macro',
     question: 'What sets the output, prices and employment of a whole open economy?',
-    takes: 'adds time, money, the state, other countries, and the money banks create', read: { 4: R(1, 18) } },
+    takes: 'adds time, OLG, financial frictions, ZLB, money, state, open economy, and bank money', read: { 4: R(1, 20) } },
   { no: 9, id: 'metrics', side: 'core', name: 'Econometrics', short: 'Metrics', course: 'metrics',
     question: 'How are relations read from data?',
-    takes: 'Measurement; relaxes that data show relationships (A8)', read: { 5: R(1, 15) } },
+    takes: 'Measurement: causal design, staggered DiD, synthetic control, DML; relaxes A8', read: { 5: R(1, 18) } },
   { no: 10, id: 'computation', side: 'core', name: 'Computational economics', short: 'Computing', course: null,
     question: 'How is a model solved that cannot be solved on the page?',
-    takes: 'Computation: unlike and connected agents, solved by simulation', read: { 6: R(1, 13) } },
+    takes: 'Computation: numerical optimization, projection, perturbation, HANK, networks, ABM', read: { 6: R(1, 18) } },
   { no: 11, id: 'trade', side: 'field', name: 'International trade', short: 'Trade', course: 'trade',
     question: 'Who gains from trade between countries, and who loses inside each of them?',
-    takes: 'adds a second country’s goods and factors', read: { 7: R(1, 11) } },
+    takes: 'adds a second country’s goods, factors, multinationals, and industrial policy', read: { 7: R(1, 13) } },
   { no: 12, id: 'intlfin', side: 'field', name: 'International finance', short: 'Intl finance', course: 'intlfin',
     question: 'What sets exchange rates, current accounts and the room for national policy?',
-    takes: 'the exchange rate as an asset price, crises, and the network of capital flows', read: { 7: R(1, 12) } },
+    takes: 'exchange rates, dollar liquidity, FX intervention, crises, and capital-flow networks', read: { 7: R(1, 14) } },
   { no: 13, id: 'banking', side: 'field', name: 'Money and banking', short: 'Money & banking', course: 'banking',
     question: 'When do banks fail, how does a crisis spread, and what stops it?',
-    takes: 'adds the risks of balance sheets, and their regulation', read: { 7: R(1, 12) } },
+    takes: 'adds balance-sheet risk, central bank implementation, stablecoins/CBDC, and regulation', read: { 7: R(1, 14) } },
   { no: 14, id: 'public', side: 'field', name: 'Public economics', short: 'Public', course: 'public',
     question: 'When should the state tax, spend or insure, and how much does it cost?',
-    takes: 'adds the state as one who chooses', read: { 7: R(1, 14) } },
+    takes: 'adds the state as a chooser: taxation, pensions, health insurance, transfers', read: { 7: R(1, 17) } },
   { no: 15, id: 'labor', side: 'field', name: 'Labor economics', short: 'Labor', course: 'labor',
     question: 'How are wages and employment set, and why do they differ so much between people?',
-    takes: 'adds people as what is traded, and the friction of matching', read: { 7: R(1, 13) } },
+    takes: 'adds search/matching, gender, immigration, automation/AI, and collective bargaining', read: { 7: R(1, 17) } },
   { no: 16, id: 'io', side: 'field', name: 'Industrial organization', short: 'IO', course: 'io',
     question: 'How do firms compete when markets are not perfectly competitive?',
-    takes: 'adds strategy between firms', read: { 7: R(1, 13) } },
+    takes: 'adds empirical IO, search, business groups (chaebol), platforms, and digital regulation', read: { 7: R(1, 16) } },
   { no: 17, id: 'development', side: 'field', name: 'Development economics', short: 'Development', course: 'development',
     question: 'Why do some countries stay poor, and what helps the poor in them?',
-    takes: 'relaxes complete markets (A5)', read: { 7: R(1, 13) } },
+    takes: 'relaxes complete markets (A5); adds state capacity, misallocation, HCI, intrahousehold', read: { 7: R(1, 17) } },
   { no: 18, id: 'environmental', side: 'field', name: 'Environmental economics', short: 'Environment', course: 'environmental',
     question: 'How should a society price damage to the environment, including damage far in the future?',
-    takes: 'adds a very long horizon', read: { 7: R(1, 13) } },
+    takes: 'adds long horizons, air pollution, climate damages, CBAM, and energy transition', read: { 7: R(1, 16) } },
   { no: 19, id: 'finance', side: 'field', name: 'Financial economics', short: 'Finance', course: 'finance',
     question: 'What is a risky future payment worth today?',
-    takes: 'adds the price of risk', read: { 7: R(1, 12) } },
+    takes: 'adds risk pricing, factor zoo, predictability, governance (Korea discount), intermediaries', read: { 7: R(1, 15) } },
   { no: 20, id: 'behavioral', side: 'field', name: 'Behavioral economics', short: 'Behavioral', course: 'behavioral',
     question: 'What changes when people are not the agents of the core courses?',
-    takes: 'relaxes consistent choice (A6)', read: { 7: R(1, 12) } },
+    takes: 'relaxes consistent choice (A6) and tests replicability of behavioral evidence', read: { 7: R(1, 13) } },
   { no: 21, id: 'history', side: 'field', name: 'Economic history', short: 'Econ history', course: 'history',
     question: 'How did the world economy become what it is?',
-    takes: 'History: time outside the model', read: { 7: R(1, 12) } },
+    takes: 'History: long-run institutions, catch-up, colonial Korea, and post-1945 Korean growth', read: { 7: R(1, 15) } },
   { no: 22, id: 'method', side: 'last', name: 'Methods and philosophy of economics', short: 'Philosophy', course: null,
     question: 'What has economics known, how did it come to know it, and where was it wrong?',
-    takes: 'method, read a second time, and the first paper', read: { 8: R(1, 12) } },
+    takes: 'methodology, measurement, metascience, ML/AI epistemology, and the first paper', read: { 8: R(1, 14) } },
 ];
 
-// Beside each book, the textbooks it answers to (docs/next-series.md 4):
-// std, the standard texts; open, texts free online or reworking the field;
-// ko, Korean texts. Editions were checked on 2026-11-16 against publishers',
-// authors' and 알라딘's pages (research_notes/). u: where a text is free.
+// Beside each book, verified editions as of November 2026 (reports/단면 사이트 디자인과 교재 정전 검증.md).
 const T = (t, u = null) => ({ t, u });
 export const SHELF = {
   reasoning: {
@@ -111,7 +104,7 @@ export const SHELF = {
   math1: {
     std: [T('Sydsæter, Hammond, Strøm and Carvajal, Essential Mathematics for Economic Analysis, 6th ed., Pearson 2021'), T('Chiang and Wainwright, Fundamental Methods of Mathematical Economics, 4th ed., McGraw-Hill 2005'), T('Hoy, Livernois, McKenna, Rees and Stengos, Mathematics for Economics, 4th ed., MIT Press 2022')],
     open: [T('Boyd and Vandenberghe, Convex Optimization, Cambridge University Press 2004', 'https://web.stanford.edu/~boyd/cvxbook/'), T('QuantEcon, A First Course in Quantitative Economics with Python', 'https://intro.quantecon.org/')],
-    ko: [T('김성현, 『경제수학 강의』, 한빛아카데미 2023'), T('강창민, 『경제수학』, 박영사 2024'), T('김완진, 『경제수학』 2판, 홍문사 2019')],
+    ko: [T('김성현, 『경제수학 강의』 3판, 한빛아카데미 2023'), T('강창민, 『경제수학』, 박영사 2024'), T('김완진, 『경제수학』 2판, 홍문사 2019')],
   },
   math2: {
     std: [T('Sundaram, A First Course in Optimization Theory, Cambridge University Press 1996'), T('Ok, Real Analysis with Economic Applications, Princeton University Press 2007'), T('Border, Fixed Point Theorems with Applications to Economics and Game Theory, Cambridge University Press 1985'), T('Mas-Colell, Whinston and Green, Microeconomic Theory, Oxford University Press 1995, ch. 17')],
@@ -161,7 +154,7 @@ export const SHELF = {
   banking: {
     std: [T('Mishkin, The Economics of Money, Banking, and Financial Markets, 13th ed., Pearson 2022'), T('Freixas and Rochet, Microeconomics of Banking, 2nd ed., MIT Press 2008')],
     open: [T('CORE, The Economy 2.0: Macroeconomics, §6.8 “Money creation in a modern economy”, 2025 (CC BY-NC-ND)', 'https://books.core-econ.org/the-economy/macroeconomics/06-financial-sector-08-money-creation-in-modern-economy.html'), T('McLeay, Radia and Thomas, “Money creation in the modern economy”, Bank of England Quarterly Bulletin 2014 Q1', 'https://www.bankofengland.co.uk/quarterly-bulletin/2014/q1/money-creation-in-the-modern-economy'), T('Gorton and Tallman, Fighting Financial Crises: Learning from the Past, University of Chicago Press 2018'), T('Mehrling, Economics of Money and Banking, Columbia University on Coursera', 'https://www.coursera.org/learn/money-banking')],
-    ko: [T('정운찬·김홍범·김진일, 『화폐와 금융시장』 6판, 율곡출판사 2022'), T('미쉬킨, 『미쉬킨의 화폐와 금융』 12판, 2021'), T('박기영, 『금융경제학: 파이썬을 활용한 금융시장과 통화정책의 이해』, 시그마프레스 2026'), T('윤택, 『거시금융경제학』 2판, 박영사 2025'), T('노상채·김창범, 『화폐금융론』 6판, 박영사 2019')],
+    ko: [T('정운찬·김홍범·김진일, 『화폐와 금융시장』 6판, 율곡출판사 2022'), T('미쉬킨, 『미쉬킨의 화폐와 금융』 12판, 퍼스트북 2021'), T('박기영, 『금융경제학: 파이썬을 활용한 금융시장과 통화정책의 이해』, 시그마프레스 2026'), T('윤택, 『거시금융경제학』 2판, 박영사 2025'), T('노상채·김창범, 『화폐금융론』 6판, 박영사 2019')],
   },
   public: {
     std: [T('Gruber, Public Finance and Public Policy, 8th ed., Macmillan Learning 2026'), T('Stiglitz and Rosengard, Economics of the Public Sector, 4th ed., Norton 2015'), T('Hindriks and Myles, Intermediate Public Economics, 2nd ed., MIT Press 2013'), T('Atkinson and Stiglitz, Lectures on Public Economics, updated ed., Princeton University Press 2015'), T('Salanié, The Economics of Taxation, 2nd ed., MIT Press 2011')],
@@ -212,7 +205,7 @@ export const SHELF = {
 
 export const chaptersOf = (b) => Object.values(b.read).flat().sort((x, y) => x - y);
 
-// "1–10, 13, 14": a list of chapters as runs (in Korean, "1~10, 13, 14")
+// "1–10, 13, 14", or in Korean "1~10, 13, 14"
 export function runs(chs, dash = '–') {
   const out = [];
   for (const c of chs) {

@@ -31,7 +31,7 @@ WEB = os.path.join(ROOT, 'prototype', 'traditional')
 SITE = 'https://voidmain443.github.io/Frontier_economics_BA/'
 REPO = 'https://github.com/voidmain443/Frontier_economics_BA/blob/main/'
 # the three parts of the site: the Korean page, the prefix of its section ids
-PARTS = {'1': ('classical.ko.html', 's', '고전 교과서'), '2': ('beyond.ko.html', 'b', '서로 다르고 연결된'), '3': ('archive.ko.html', 'a', '새 아카이브')}
+PARTS = {'1': ('classical.ko.html', 's', '고전 교과서'), '2': ('beyond.ko.html', 'b', '이질성과 연결망'), '3': ('archive.ko.html', 'a', '새 아카이브')}
 # the data the chapters name, and where each is published
 DATA = [
     ('ECOS', '한국은행 경제통계시스템', 'https://ecos.bok.or.kr/'),
@@ -46,7 +46,7 @@ DATA = [
     ('Maddison', 'Maddison Project Database', 'https://www.rug.nl/ggdc/historicaldevelopment/maddison/'),
 ]
 
-WORK_KO = {1: '읽기', 2: '풀이', 3: '증명', 4: '경제 전체의 모형화', 5: '측정', 6: '계산', 7: '심사와 답변', 8: '질문과 논문'}
+WORK_KO = {1: '읽기', 2: '풀이', 3: '증명', 4: '거시 모형화', 5: '측정과 식별', 6: '수치 계산', 7: '심사와 정책 분석', 8: '방법론과 첫 논문'}
 SIDE_KO = {'core': '핵심', 'field': '각론', 'last': '마지막 책'}
 
 

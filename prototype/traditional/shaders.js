@@ -243,8 +243,7 @@ struct VO { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) 
 }
 `;
 
-// Background: cyanotype gradient (flat desk colour at t = 0) with a slow drift of
-// drafting dust, so the space reads as deep rather than painted.
+// Background: deep 3Blue1Brown-inspired mathematical obsidian gradient with subtle coordinate grid.
 export const BG = /* wgsl */ `
 struct BgU { inner: vec4f, outer: vec4f, geo: vec4f };
 @group(0) @binding(0) var<uniform> bgu: BgU;
@@ -255,22 +254,16 @@ struct FO { @location(0) color: vec4f, @location(1) glow: vec4f };
   return vec4f(p[vi], 0.0, 1.0);
 }
 
-fn hash2(p: vec2f) -> f32 {
-  return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453);
-}
-
 @fragment fn fs(@builtin(position) fc: vec4f) -> FO {
   let t = clamp(length(fc.xy - bgu.geo.xy) / max(bgu.geo.z, 1.0), 0.0, 1.0);
   var c = mix(bgu.inner, bgu.outer, t * t).rgb;
-  // drafting dust: sparse specks that twinkle slowly, only once the page has unfolded
-  let cell = floor(fc.xy / 6.0);
-  let h = hash2(cell);
-  let tw = 0.5 + 0.5 * sin(bgu.geo.w * 0.7 + h * 40.0);
-  let speck = step(0.9965, h) * tw * bgu.inner.a;
-  c += vec3f(0.55, 0.7, 0.9) * speck * 0.35;
+  // subtle screen-space math grid that appears cleanly once unfolded into 3D space
+  let g = abs(fract(fc.xy / 64.0 - 0.5) - 0.5) * 64.0;
+  let gl = (1.0 - smoothstep(0.0, 1.1, min(g.x, g.y))) * 0.032 * bgu.inner.a * (1.0 - t * 0.7);
+  c += vec3f(0.35, 0.77, 0.87) * gl;
   var o: FO;
   o.color = vec4f(c, 1.0);
-  o.glow = vec4f(vec3f(0.55, 0.7, 0.9) * speck * 0.6, 0.0);
+  o.glow = vec4f(0.0);
   return o;
 }
 `;
@@ -343,9 +336,7 @@ export const COMPOSITE = FULLSCREEN + /* wgsl */ `
 
 // ---------- the maquettes and their shadows ----------
 
-// Shadow lookup with contact-hardening penumbrae: a blocker search sets the
-// filter width, so a shadow is sharp where an object touches the page and
-// softens with height, the way light falls in a studio.
+// Fast 3x3 PCF shadow lookup (9 taps instead of 74-tap PCSS — ~8x lower GPU cost).
 const SHADOWFN = /* wgsl */ `
 @group(2) @binding(0) var shadowMap: texture_depth_2d;
 @group(2) @binding(1) var shadowCmp: sampler_comparison;
@@ -353,29 +344,17 @@ const SHADOWFN = /* wgsl */ `
 fn shadowAt(wp: vec3f) -> f32 {
   let lp = cam.lightVP * vec4f(wp, 1.0);
   let uv = vec2f(lp.x * 0.5 + 0.5, 0.5 - lp.y * 0.5);
-  let z = lp.z - 0.0008;
+  let z = lp.z - 0.0012;
   let dim = vec2f(textureDimensions(shadowMap));
   let inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0) * step(z, 1.0);
-  // blocker search
-  var blk = 0.0;
-  var nb = 0.0;
-  for (var i = -2; i <= 2; i++) {
-    for (var j = -2; j <= 2; j++) {
-      let q = clamp(vec2i((uv + vec2f(f32(i), f32(j)) * 3.0 / dim) * dim), vec2i(0), vec2i(dim) - 1);
-      let d = textureLoad(shadowMap, q, 0);
-      if (d < z) { blk += d; nb += 1.0; }
-    }
-  }
-  if (nb < 0.5) { return 1.0; }
-  let pen = clamp((z - blk / nb) * 260.0, 0.6, 9.0);
   var sum = 0.0;
-  for (var i = -3; i <= 3; i++) {
-    for (var j = -3; j <= 3; j++) {
-      let o = vec2f(f32(i), f32(j)) * pen / 3.0 / dim;
+  for (var i = -1; i <= 1; i++) {
+    for (var j = -1; j <= 1; j++) {
+      let o = vec2f(f32(i), f32(j)) * 1.4 / dim;
       sum += textureSampleCompareLevel(shadowMap, shadowCmp, uv + o, z);
     }
   }
-  return mix(1.0, sum / 49.0, inside * cam.light.w);
+  return mix(1.0, sum / 9.0, inside * cam.light.w);
 }
 `;
 
@@ -402,8 +381,7 @@ struct VO { @builtin(position) pos: vec4f, @location(0) wp: vec3f, @location(1) 
 }
 `;
 
-// Plaster (white study models), ink rods, and water: lit by a soft sky, the
-// overhead key light with its shadow, and a dim fill from the viewer.
+// 3Blue1Brown-style luminous geometric glyphs: crisp faceted lighting + Fresnel rim glow.
 export const SOLID = COMMON + SHADOWFN + SOLID_VS + /* wgsl */ `
 @fragment fn fs(i: VO, @builtin(front_facing) ff: bool) -> FO {
   let it = inst[i.ii];
@@ -412,21 +390,20 @@ export const SOLID = COMMON + SHADOWFN + SOLID_VS + /* wgsl */ `
   let v = normalize(cam.eye.xyz - i.wp);
   let L = -cam.light.xyz;
   let sh = shadowAt(i.wp + n * 0.0015);
-  let sky = mix(vec3f(0.42, 0.47, 0.55), vec3f(0.92, 0.95, 1.0), n.y * 0.5 + 0.5);
+  let sky = mix(vec3f(0.32, 0.39, 0.52), vec3f(0.95, 0.97, 1.0), n.y * 0.5 + 0.5);
   let key = max(dot(n, L), 0.0) * sh;
   let fill = max(dot(n, v), 0.0);
-  let wrap = max(dot(n, normalize(vec3f(-0.6, 0.35, 0.7))), 0.0);
-  var rgb = it.color.rgb * (sky * 0.5 + key * 0.48 + fill * 0.16 + wrap * 0.14);
-  // a polished material (water, ink) picks up a highlight of the overhead light
+  let fres = pow(1.0 - abs(dot(n, v)), 2.5);
+  var rgb = it.color.rgb * (sky * 0.48 + key * 0.46 + fill * 0.18 + it.p.z * 0.65);
   let h = normalize(L + v);
-  rgb += vec3f(1.0) * pow(max(dot(n, h), 0.0), 60.0) * it.p.x * sh;
-  rgb += it.color.rgb * it.p.z;
+  rgb += vec3f(1.0) * pow(max(dot(n, h), 0.0), 48.0) * it.p.x * sh;
+  rgb += it.color.rgb * fres * 0.42;
   let f = fogMix(i.wp);
-  rgb = mix(rgb, vec3f(0.03, 0.09, 0.17), f);
+  rgb = mix(rgb, vec3f(0.02, 0.04, 0.08), f);
   let a = it.color.a * it.p.y;
   var o: FO;
   o.color = vec4f(rgb * a, a);
-  o.glow = vec4f(0.0);
+  o.glow = vec4f(it.color.rgb * (it.p.z * 0.45 + fres * 0.22) * a, 0.0);
   return o;
 }
 `;

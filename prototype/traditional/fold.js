@@ -26,28 +26,28 @@ const LIFT = 1.5;
 // translucent surfaces sit on light paper, so they are drawn denser than in open space
 const SURF = 2.4;
 const CAM = { h: 0.8, el: 0.42, tx: 0.3, ty: 0.12, tz: -0.22, fov: 38 };
-const DESK = [0.776, 0.808, 0.765];
-const BP_IN = [0.1, 0.25, 0.42];
-const BP_OUT = [0.03, 0.09, 0.17];
+const DESK = [0.98, 0.976, 0.961];
+const BP_IN = [0.06, 0.11, 0.19];
+const BP_OUT = [0.02, 0.04, 0.08];
 export const COL = {
-  cobalt: [0.52, 0.72, 1.0],
-  madder: [1.0, 0.55, 0.55],
-  olive: [0.74, 0.9, 0.46],
-  ochre: [1.0, 0.82, 0.42],
+  cobalt: [0.35, 0.77, 0.87],
+  madder: [0.99, 0.39, 0.34],
+  olive: [0.52, 0.78, 0.42],
+  ochre: [0.97, 0.79, 0.28],
   chalk: [0.86, 0.91, 0.96],
   white: [1, 1, 1],
-  violet: [0.8, 0.66, 1.0],
-  // printing inks, for agents seen against the paper
-  cobaltInk: [0.16, 0.33, 0.63],
-  madderInk: [0.69, 0.23, 0.23],
-  ochreInk: [0.72, 0.48, 0.08],
+  violet: [0.70, 0.56, 0.99],
+  // printing inks, for agents seen against warm paper
+  cobaltInk: [0.14, 0.30, 0.59],
+  madderInk: [0.66, 0.21, 0.21],
+  ochreInk: [0.68, 0.45, 0.08],
 };
-const PAPER_RGB = [0.933, 0.949, 0.918];
+const PAPER_RGB = [0.98, 0.976, 0.961];
 // the sheet's thickness, world units
 const PAPER = 0.01;
-// a stage title is the printed heading raised off the page in this many layers
-const TITLE_LAYERS = 14;
-const TITLE_DEPTH = 0.022;
+// a stage title is raised in a crisp low-overhead stack
+const TITLE_LAYERS = 4;
+const TITLE_DEPTH = 0.014;
 // the ruler counts reading time: words at WPM a minute, and FIG_MIN per figure
 const WPM = 220;
 const FIG_MIN = 0.5;
@@ -301,7 +301,7 @@ export async function createFold({ canvas, sheet, labelsRoot, constructs, data =
     }
   }
 
-  // ---- agents: plaster maquettes from tools/blender ----
+  // ---- agents: procedural 3b1b-style geometric economic glyphs (maquettes.js) ----
   let AG = null;
   const agentQ = new Map();
   async function loadAgents() {
@@ -310,7 +310,11 @@ export async function createFold({ canvas, sheet, labelsRoot, constructs, data =
     AG = {};
     for (const [name, parts] of Object.entries(assets)) {
       const max = name.endsWith('_crowd') ? 512 : 64;
-      AG[name] = parts.map((p) => ({ solid: G.solid(p.geometry, { max }), color: p.material === 'shade' ? SHADE : PLASTER }));
+      AG[name] = parts.map((p) => ({
+        solid: G.solid(p.geometry, { max }),
+        color: p.color ?? (p.material === 'shade' ? SHADE : PLASTER),
+        p: p.p ?? MATTE,
+      }));
     }
   }
   const allSolids = () => Object.values(AG ?? {}).flatMap((parts) => parts.map((p) => p.solid));
@@ -321,7 +325,7 @@ export async function createFold({ canvas, sheet, labelsRoot, constructs, data =
     const D = unit(sub(toWorld([0, 0, 0], [x, s + 3, x, s + 3], P), toWorld([0, 0, 0], [x, s - 3, x, s - 3], P)));
     return { o, X: [1, 0, 0], N, D };
   }
-  // tilt turns the agent about its own x axis: −π/2 lays it on its back
+  // tilt turns the agent about its own x axis: −π/2 lays it on its back (and tints failed banks crimson)
   function putAgent(name, F, lift, sc, ry, grow, tilt = 0) {
     if (grow < 0.03) return;
     const c = Math.cos(ry);
@@ -330,10 +334,16 @@ export async function createFold({ canvas, sheet, labelsRoot, constructs, data =
     const az = add(scl(F.X, s), scl(F.D, c));
     const up = add(scl(F.N, Math.cos(tilt)), scl(az, Math.sin(tilt)));
     const fwd = add(scl(F.N, -Math.sin(tilt)), scl(az, Math.cos(tilt)));
-    const m = basis(add(F.o, scl(F.N, lift)), scl(ax, sc), scl(up, sc * grow), scl(fwd, sc));
+    const fail = Math.min(1, Math.abs(tilt) / (Math.PI * 0.45));
+    const pulse = REDUCED ? 0 : Math.sin(st.time * 2.1 + ry * 3.0) * 0.015;
+    const m = basis(add(F.o, scl(F.N, lift + (fail < 0.05 ? pulse * sc : 0))), scl(ax, sc), scl(up, sc * grow), scl(fwd, sc));
     for (const part of AG?.[name] ?? []) {
       if (!agentQ.has(part.solid)) agentQ.set(part.solid, []);
-      agentQ.get(part.solid).push({ m, color: part.color, p: MATTE });
+      const col = fail > 0.02
+        ? [lerp(part.color[0], 0.99, fail), lerp(part.color[1], 0.34, fail), lerp(part.color[2], 0.3, fail), part.color[3]]
+        : part.color;
+      const p = fail > 0.02 ? [part.p[0], part.p[1], lerp(part.p[2], 0.72, fail), 0] : part.p;
+      agentQ.get(part.solid).push({ m, color: col, p });
     }
   }
 

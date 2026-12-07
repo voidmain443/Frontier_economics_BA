@@ -1,10 +1,50 @@
-// What every part's page does: load its data, draw its figures, number its
-// equations, keep the title block current, and offer the one 3D mode, the page
-// fold (fold.js), with that part's constructs.
+// Shared page controller: loads real data, renders SVG figures and KaTeX
+// equations, builds the sticky table of contents, updates the colophon/HUD,
+// and connects the WebGPU 3D economic space mode (fold.js).
 
-import { t } from './i18n.js';
+import { t, LANG } from './i18n.js';
 
 const $ = (s) => document.querySelector(s);
+
+async function renderMath(root) {
+  const eqs = [...root.querySelectorAll('.eq[data-tex], .math[data-tex]')];
+  if (!eqs.length) return;
+  try {
+    if (!window.katex) {
+      if (!document.querySelector('link[data-katex]')) {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.dataset.katex = '1';
+        link.href = 'https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css';
+        document.head.appendChild(link);
+      }
+      const mod = await import('https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.mjs');
+      window.katex = mod.default ?? mod;
+    }
+    for (const el of eqs) {
+      const displayMode = el.classList.contains('eq');
+      window.katex.render(el.dataset.tex, el, { displayMode, throwOnError: false });
+    }
+  } catch (err) {
+    // Graceful fallback: keep the readable HTML math already inside each element.
+    console.warn('[katex] fallback to HTML math:', err.message);
+  }
+}
+
+function buildStickyToc(sheet) {
+  const stages = [...sheet.querySelectorAll('.stage[data-no][id]')];
+  if (stages.length < 2) return () => {};
+  const toc = document.createElement('aside');
+  toc.className = 'page-toc';
+  toc.setAttribute('aria-label', LANG === 'ko' ? '목차' : 'Contents');
+  const items = stages.map((s) => `<li><a href="#${s.id}"><span>${s.dataset.no}</span>${s.dataset.name}</a></li>`).join('');
+  toc.innerHTML = `<p class="page-toc-title">${LANG === 'ko' ? '목차' : 'Contents'}</p><ol>${items}</ol>`;
+  document.body.appendChild(toc);
+  const links = new Map(stages.map((s) => [s.dataset.no, toc.querySelector(`a[href="#${s.id}"]`)]));
+  return (activeNo) => {
+    for (const [no, a] of links) a?.classList.toggle('active', no === activeNo);
+  };
+}
 
 export async function setupPage({ figs, constructs, world = null, whole = null, archive = null, build = null, files = [], agents = {}, stages = 8, unit = 'Stage', part = 'Part 1', name = '', data: extra = {} }) {
   const sheet = $('#sheet');
@@ -18,6 +58,7 @@ export async function setupPage({ figs, constructs, world = null, whole = null, 
     }
   }));
   await document.fonts.ready;
+  await renderMath(sheet);
 
   function draw(fig) {
     const fn = figs[fig.dataset.fig];
@@ -37,8 +78,7 @@ export async function setupPage({ figs, constructs, world = null, whole = null, 
     }
   }
   for (const fig of sheet.querySelectorAll('figure[data-fig]')) draw(fig);
-  // a # (a link, or the language switch) lands where it points, and stays
-  // there while the rest of the page takes its height, until the reader moves
+
   const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
   if (target) {
     const keep = new ResizeObserver(() => target.scrollIntoView({ block: 'start' }));
@@ -53,26 +93,9 @@ export async function setupPage({ figs, constructs, world = null, whole = null, 
     for (const eq of st.querySelectorAll('.eq')) eq.dataset.ch = `${st.dataset.no}.`;
   }
 
-  // zone marks down the left margin, one band per 1000 px of sheet
-  function drawZones() {
-    const z = sheet.querySelector('.zones');
-    if (!z) return;
-    z.replaceChildren();
-    const H = sheet.offsetHeight - 48;
-    for (let y = 1000; y < H; y += 1000) {
-      const t = document.createElement('i');
-      t.style.top = `${y}px`;
-      z.appendChild(t);
-    }
-    for (let i = 0; i * 1000 < H; i++) {
-      const s = document.createElement('span');
-      s.textContent = String(i + 1);
-      s.style.top = `${Math.min(i * 1000 + 500, H - 20)}px`;
-      z.appendChild(s);
-    }
-  }
+  const updateToc = buildStickyToc(sheet);
 
-  // title block: which stage, and what has accumulated
+  // colophon / HUD counts
   const tb = { sheet: $('#tb-sheet'), name: $('#tb-course'), agents: $('#tb-agents'), figs: $('#tb-figs'), eqs: $('#tb-eqs') };
   let marks = [];
   function measure() {
@@ -84,12 +107,9 @@ export async function setupPage({ figs, constructs, world = null, whole = null, 
     ].sort((a, b) => a.y - b.y);
   }
   let last = '';
-  // the fold, once it has started (below)
   let fold = null;
   function update() {
-    if (!tb.sheet) return;
-    // while folded, a story can hold the reading line still as the page scrolls
-    const line = fold?.focus != null ? fold.focus + innerHeight * 0.05 : scrollY + innerHeight * 0.55;
+    const line = fold?.focus != null ? fold.focus + innerHeight * 0.05 : scrollY + innerHeight * 0.35;
     let stage = null;
     let nf = 0;
     let ne = 0;
@@ -103,6 +123,8 @@ export async function setupPage({ figs, constructs, world = null, whole = null, 
     const key = `${no}|${nf}|${ne}`;
     if (key === last) return;
     last = key;
+    updateToc(no ?? null);
+    if (!tb.sheet) return;
     tb.sheet.textContent = no ? t(`${unit} ${no} of ${stages}`) : t(part);
     tb.name.textContent = stage?.dataset.name ?? t(name);
     if (tb.agents) tb.agents.textContent = String(no ? agents[no] ?? 0 : 0);
@@ -110,7 +132,6 @@ export async function setupPage({ figs, constructs, world = null, whole = null, 
     if (tb.eqs) tb.eqs.textContent = String(ne);
   }
   function relayout() {
-    drawZones();
     measure();
     last = '';
     update();
@@ -120,42 +141,70 @@ export async function setupPage({ figs, constructs, world = null, whole = null, 
   addEventListener('resize', relayout);
   new ResizeObserver(relayout).observe(sheet);
 
-  // the one 3D mode: fold the whole page
+  // WebGPU 3D economic space mode: accessible from the top nav bar AND the colophon/HUD
   const btn = $('#unfold');
   const status = $('#tb-status');
+  let navBtn = null;
+  const nav = $('nav.site');
+  if (nav && btn) {
+    const tools = document.createElement('span');
+    tools.className = 'nav-tools';
+    navBtn = document.createElement('button');
+    navBtn.type = 'button';
+    navBtn.className = 'nav-fold';
+    navBtn.hidden = true;
+    navBtn.setAttribute('aria-pressed', 'false');
+    navBtn.textContent = LANG === 'ko' ? '3차원 공간 보기' : 'Open 3D space';
+    tools.appendChild(navBtn);
+    const langs = nav.querySelector('.langs');
+    if (langs) nav.insertBefore(tools, langs);
+    else nav.appendChild(tools);
+  }
+
   const setLabel = (on) => {
-    btn.textContent = on ? t('Lay the page flat') : t('Fold the page into space');
-    btn.setAttribute('aria-pressed', String(on));
+    const label = LANG === 'ko'
+      ? (on ? '평면 지면으로 돌아가기' : '3차원 공간 보기')
+      : (on ? t('Lay the page flat') : t('Fold the page into space'));
+    for (const b of [btn, navBtn].filter(Boolean)) {
+      b.textContent = label;
+      b.setAttribute('aria-pressed', String(on));
+    }
   };
+
   if (btn) {
     try {
       const { createFold } = await import('./fold.js');
       fold = await createFold({ canvas: $('#stage'), sheet, labelsRoot: $('#expo-labels'), constructs, data, world, whole, archive, build, onChange: setLabel });
       if (!fold.supported) {
-        status.textContent = `${t('The fold needs WebGPU with HTML-in-Canvas.')} ${t(fold.reason)} ${t('The flat page is complete on its own.')}`;
+        status.textContent = LANG === 'ko'
+          ? '3차원 공간 모드는 WebGPU와 HTML-in-Canvas를 지원하는 브라우저에서 작동한다. 평면 지면은 단독으로 완결된다.'
+          : `${t('The fold needs WebGPU with HTML-in-Canvas.')} ${t(fold.reason)} ${t('The flat page is complete on its own.')}`;
         fold = null;
       } else {
+        setLabel(false);
         btn.hidden = false;
+        if (navBtn) navBtn.hidden = false;
         for (const p of sheet.querySelectorAll('.needs-fold')) p.hidden = false;
-        btn.addEventListener('click', async () => {
+        const toggle = async () => {
           if (fold.open) {
             fold.fold();
             return;
           }
-          btn.disabled = true;
+          for (const b of [btn, navBtn].filter(Boolean)) b.disabled = true;
           status.textContent = '';
           try {
             await fold.unfold();
-            // the fold may have moved the scroll position to hold a story
             last = '';
             update();
           } catch (err) {
             console.error(err);
             status.textContent = `${t('Could not fold the page:')} ${err.message}`;
           } finally {
-            btn.disabled = false;
+            for (const b of [btn, navBtn].filter(Boolean)) b.disabled = false;
           }
-        });
+        };
+        btn.addEventListener('click', toggle);
+        navBtn?.addEventListener('click', toggle);
         addEventListener('keydown', (ev) => {
           if (ev.key === 'Escape' && fold.open) fold.fold();
         });
@@ -170,8 +219,6 @@ export async function setupPage({ figs, constructs, world = null, whole = null, 
 
   return {
     data,
-    // redraw one figure after its controls change; while folded the fold shows
-    // it at once, otherwise the next fold captures it anew
     redraw(id) {
       const fig = sheet.querySelector(`figure[data-fig="${id}"]`);
       if (fig) draw(fig);
@@ -180,11 +227,6 @@ export async function setupPage({ figs, constructs, world = null, whole = null, 
   };
 }
 
-// ?perf: frame times while the page is folded, shown in the title block, for
-// the check on the base machine (docs/phase4-test.md). ?perf=walk also scrolls
-// the folded page from top to bottom by itself, at &speed= px a second (420,
-// one story beat a second, by default), so that every machine is measured on
-// the same path. window.__perf holds the numbers.
 function probe(fold) {
   const q = new URLSearchParams(location.search);
   const walk = q.get('perf') === 'walk';
@@ -229,5 +271,5 @@ function probe(fold) {
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
-  if (walk) out.textContent = 'Fold the page to start the walk.';
+  if (walk) out.textContent = 'Open 3D space to start the walk.';
 }
